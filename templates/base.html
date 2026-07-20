@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- base html template for the reconx application -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReconX - Defensive Website Reconnaissance Platform</title>
+    <!-- load modern typography from google fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- link static styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <div class="app-container">
+        <!-- header navigation layout -->
+        <header class="app-header">
+            <div class="logo">
+                <span class="logo-accent">Recon</span>X
+            </div>
+            <nav class="app-nav">
+                <a href="{{ url_for('index') }}" class="nav-link">New Scan</a>
+                <a href="{{ url_for('history') }}" class="nav-link">Scan History</a>
+                <div class="theme-toggle-container">
+                    <span class="helper-text" style="font-size: 11px; text-transform: uppercase; font-weight: 600;">Light Mode</span>
+                    <label class="theme-switch">
+                        <input type="checkbox" id="theme-checkbox">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </nav>
+        </header>
+
+        <!-- main content block -->
+        <main class="app-main">
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- footer copyright and developer credits note -->
+        <footer class="app-footer">
+            <p>&copy; 2026 ReconX - PK-CERT Internship Task | Developed by Irtaza</p>
+        </footer>
+    </div>
+
+    <!-- link frontend script -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# gitignore file for python and data directories
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+data/scans/*
+data/baselines/*
+!data/scans/.gitkeep
+!data/baselines/.gitkeep
+.idea/
+.vscode/

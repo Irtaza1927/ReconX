@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- print-friendly structured report template for pdf generation -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReconX Security Audit Report - {{ scan.target.host }}</title>
+    <!-- load clean font family -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* global formatting rules for print layout */
+        :root {
+            --primary-color: #5b21b6;
+            --text-dark: #111827;
+            --text-light: #6b7280;
+            --border-color: #e5e7eb;
+            --risk-high: #dc2626;
+            --risk-medium: #d97706;
+            --risk-low: #16a34a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-dark);
+            line-height: 1.5;
+            background: #fff;
+            padding: 40px;
+            font-size: 13px;
+        }
+
+        /* print media optimizations */
+        @media print {
+            body {
+                padding: 0;
+                font-size: 12px;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .page-break {
+                page-break-after: always;
+            }
+            .report-card {
+                border: 1px solid var(--border-color) !important;
+                box-shadow: none !important;
+                page-break-inside: avoid;
+            }
+        }
+
+        .report-header {
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .logo-title {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--primary-color);
+            letter-spacing: 0.5px;
+        }
+
+        .metadata-box {
+            text-align: right;
+            font-size: 12px;
+            color: var(--text-light);
+        }
+
+        .report-section {
+            margin-bottom: 35px;
+        }
+
+        h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--primary-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-bottom: 15px;
+        }
+
+        .overview-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .report-card {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            background: #f9fafb;
+        }
+
+        .risk-status-box {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .risk-pill {
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #fff;
+            font-size: 15px;
+        }
+
+        .pill-high { background-color: var(--risk-high); }
+        .pill-medium { background-color: var(--risk-medium); }
+        .pill-low { background-color: var(--risk-low); }
+
+        /* table structures */
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            margin-bottom: 15px;
+        }
+
+        .report-table th, 
+        .report-table td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .report-table th {
+            background-color: #f3f4f6;
+            color: var(--text-dark);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .badge-severity {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: 700;
+            border-radius: 4px;
+            text-transform: uppercase;
+            color: #fff;
+        }
+
+        .badge-high { background-color: var(--risk-high); }
+        .badge-medium { background-color: var(--risk-medium); }
+        .badge-low { background-color: var(--risk-low); }
+
+        .finding-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        .finding-title {
+            font-weight: 700;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .remediation-box {
+            background-color: #f9fafb;
+            border-left: 3px solid var(--primary-color);
+            padding: 10px 15px;
+            margin-top: 8px;
+            font-size: 12px;
+        }
+
+        .code-box {
+            font-family: monospace;
+            background: #f1f3f9;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-top: 6px;
+            white-space: pre-wrap;
+            font-size: 11px;
+        }
+
+        .tech-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .tech-item {
+            background: #f3f4f6;
+            border: 1px solid var(--border-color);
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .footer-note {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-light);
+            margin-top: 50px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <!-- print utility controls -->
+    <div class="no-print" style="margin-bottom: 20px; text-align: right;">
+        <button onclick="window.print()" style="background: #5b21b6; color: #fff; border: none; padding: 10px 20px; font-weight: 600; border-radius: 6px; cursor: pointer;">Print / Save as PDF</button>
+    </div>
+
+    <!-- report header section -->
+    <header class="report-header">
+        <div>
+            <div class="logo-title">ReconX Security Report</div>
+            <p style="font-size: 13px; color: var(--text-light); margin-top: 4px;">Defensive Website Infrastructure Reconnaissance & Vulnerability Audit</p>
+        </div>
+        <div class="metadata-box">
+            <p><strong>Target Host:</strong> {{ scan.target.host }}</p>
+            <p><strong>Scan Timestamp:</strong> {{ scan.timestamp }}</p>
+            <p><strong>Ticket ID Reference:</strong> {{ scan.authorization.ticket_id }}</p>
+        </div>
+    </header>
+
+    <!-- overview section -->
+    <section class="report-section">
+        <h2>1. Executive Summary Overview</h2>
+        <div class="overview-grid">
+            <div class="report-card">
+                <h3>Vulnerability Severity Level</h3>
+                <div class="risk-status-box" style="margin-top: 15px;">
+                    <span class="risk-pill pill-{{ scan.risk.level }}">{{ scan.risk.level }} Risk</span>
+                    <p style="font-size: 12px;">The automated ruleset calculator compiled a cumulative threat grade of <strong>{{ scan.risk.score }} points</strong>.</p>
+                </div>
+            </div>
+            <div class="report-card">
+                <h3>Infrastructure Information</h3>
+                <p style="margin-top: 10px;"><strong>Server Type:</strong> {{ scan.web.data.server or 'Not disclosed' }}</p>
+                <p><strong>Target URL Scheme:</strong> {{ scan.target.scheme or 'http' }}://{{ scan.target.host }}</p>
+                {% if scan.dns.data.geolocation and scan.dns.data.geolocation.lat != 0.0 %}
+                <p><strong>Server Location:</strong> {{ scan.dns.data.geolocation.city }}, {{ scan.dns.data.geolocation.country }} (ISP: {{ scan.dns.data.geolocation.isp }})</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if scan.technologies %}
+        <div class="report-card" style="margin-top: 15px;">
+            <h3>Detected Technology Stack Components</h3>
+            <div class="tech-list">
+                {% for tech in scan.technologies %}
+                <span class="tech-item">{{ tech.name }} ({{ tech.category }})</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </section>
+
+    <!-- risk findings detail list -->
+    <section class="report-section page-break">
+        <h2>2. Vulnerability Findings List ({{ scan.risk.findings|length }})</h2>
+        {% if scan.risk.findings %}
+            {% for finding in scan.risk.findings %}
+            <div class="finding-item">
+                <div class="finding-title">
+                    <span class="badge-severity badge-{{ finding.severity }}">{{ finding.severity }}</span>
+                    <span>{{ finding.message }}</span>
+                </div>
+                <div class="remediation-box">
+                    <strong>Remediation Recommendation:</strong>
+                    {% if "port 80" in finding.message.lower() %}
+                    <p>Enforce SSL/TLS redirection on the web server (redirect HTTP requests to HTTPS on port 443).</p>
+                    <pre class="code-box"># nginx configuration redirect
+server {
+    listen 80;
+    server_name {{ scan.target.host }};
+    return 301 https://$host$request_uri;
+}</pre>
+                    {% elif "development" in finding.message.lower() or "alternate" in finding.message.lower() %}
+                    <p>Restrict access to this development or alternate port using firewall rules (like UFW or security groups).</p>
+                    {% elif "tls certificate is expired" in finding.message.lower() %}
+                    <p>Renew the expired SSL/TLS certificate immediately using a certified authority like Let's Encrypt.</p>
+                    {% elif "self signed" in finding.message.lower() %}
+                    <p>Replace the self-signed certificate with a certificate signed by a globally trusted Certificate Authority (CA).</p>
+                    {% elif "missing secure web response header" in finding.message.lower() %}
+                        {% set hdr = finding.message.split('header: ')[1].split('.')[0] %}
+                        <p>Configure the web server to send the missing security header `{{ hdr }}` in every response.</p>
+                    {% elif ".env" in finding.message.lower() %}
+                    <p>Prevent the `.env` database configuration file from being served publicly. Remove it from the web document root or write a redirect rule to block access to hidden files.</p>
+                    <pre class="code-box">location ~ /\. {
+    deny all;
+}</pre>
+                    {% elif ".git" in finding.message.lower() %}
+                    <p>Block access to git folders and local repository details to prevent database schemas and source code leakage.</p>
+                    {% elif "backup.zip" in finding.message.lower() %}
+                    <p>Remove development/server backups from the public web root immediately.</p>
+                    {% elif "administrative panel" in finding.message.lower() or "administrative path" in finding.message.lower() %}
+                    <p>Restrict access to administrative paths (like `/admin` or `/wp-admin`) using IP whitelisting or secondary HTTP authentication.</p>
+                    {% elif "security.txt" in finding.message.lower() %}
+                    <p>Create a standard `security.txt` file at `/.well-known/security.txt` containing contact details for security researchers.</p>
+                    {% else %}
+                    <p>Review the configuration on the hosting server and secure or restrict public access to this service.</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p>No vulnerabilities or compliance risks detected.</p>
+        {% endif %}
+    </section>
+
+    <!-- ports and subdomains check details -->
+    <section class="report-section page-break">
+        <h2>3. Port Scanning & DNS Details</h2>
+        <h3>TCP Ports Scanned (Ports 1 to 1024)</h3>
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Port Number</th>
+                    <th>Status</th>
+                    <th>Identified Service</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if scan.ports.data.open_ports %}
+                    {% for port in scan.ports.data.open_ports %}
+                    <tr>
+                        <td><strong>{{ port }}</strong></td>
+                        <td style="color: var(--risk-high); font-weight: bold;">Open</td>
+                        <td>{{ scan.ports.data.services[port|string] or 'Unknown' }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="3" style="text-align: center; color: var(--text-light);">No open ports detected in the scanned list.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+
+        <h3 style="margin-top: 30px;">Active DNS Subdomains Discovered</h3>
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Subdomain Name</th>
+                    <th>Resolved IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if scan.subdomains.data.resolved_subdomains %}
+                    {% for sub in scan.subdomains.data.resolved_subdomains %}
+                    <tr>
+                        <td><strong>{{ sub.subdomain }}</strong></td>
+                        <td>{{ sub.ip }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="2" style="text-align: center; color: var(--text-light);">No active subdomains resolved.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- raw technical details overview -->
+    <section class="report-section">
+        <h2>4. DNS Record Details</h2>
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Resolved Records</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if scan.dns.data.a_records %}
+                <tr>
+                    <td><strong>A (IPv4)</strong></td>
+                    <td>{{ scan.dns.data.a_records | join(', ') }}</td>
+                </tr>
+                {% endif %}
+                {% if scan.dns.data.aaaa_records %}
+                <tr>
+                    <td><strong>AAAA (IPv6)</strong></td>
+                    <td>{{ scan.dns.data.aaaa_records | join(', ') }}</td>
+                </tr>
+                {% endif %}
+                {% if scan.dns.data.ns_records %}
+                <tr>
+                    <td><strong>NS (Nameservers)</strong></td>
+                    <td>{{ scan.dns.data.ns_records | join(', ') }}</td>
+                </tr>
+                {% endif %}
+                {% if scan.dns.data.mx_records %}
+                <tr>
+                    <td><strong>MX (Mail Exchange)</strong></td>
+                    <td>{{ scan.dns.data.mx_records | join(', ') }}</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- footer note -->
+    <footer class="footer-note">
+        <p>This report was generated automatically by ReconX - Defensive Website Reconnaissance & Security Auditor.</p>
+        <p>PK-CERT Internship Task Assessment | Developer: Irtaza</p>
+    </footer>
+
+    <!-- auto print script trigger -->
+    <script>
+        window.onload = function() {
+            // delay print dialog to allow browser render completion
+            setTimeout(function() {
+                window.print();
+            }, 600);
+        };
+    </script>
+</body>
+</html>

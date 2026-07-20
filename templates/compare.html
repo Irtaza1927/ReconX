@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- baseline comparison results page -->
+<div class="content-card hero-section">
+    <span class="badge badge-host">{{ scan.target.host }}</span>
+    <h1>Baseline Delta Comparison</h1>
+    <p class="subtitle">Comparing latest scan with stored baseline</p>
+    <div class="comparison-timestamps">
+        <p><strong>Baseline Scan:</strong> {{ baseline.timestamp }}</p>
+        <p><strong>Current Scan:</strong> {{ scan.timestamp }}</p>
+    </div>
+</div>
+
+<!-- risk comparison scorecard -->
+<div class="compare-grid">
+    <div class="content-card risk-compare-card">
+        <h2>Risk Delta</h2>
+        <div class="risk-compare-display">
+            <div class="side-score">
+                <span class="score-label">Baseline</span>
+                <span class="score-val">{{ comparison.risk.baseline_score }}</span>
+                <span class="badge {{ comparison.risk.baseline_level }}-risk-badge">{{ comparison.risk.baseline_level }}</span>
+            </div>
+            <div class="score-arrow">&rarr;</div>
+            <div class="side-score">
+                <span class="score-label">Latest</span>
+                <span class="score-val">{{ comparison.risk.latest_score }}</span>
+                <span class="badge {{ comparison.risk.latest_level }}-risk-badge">{{ comparison.risk.latest_level }}</span>
+            </div>
+        </div>
+        <div class="delta-verdict">
+            {% if comparison.risk.score_delta > 0 %}
+            <p class="verdict-warning">Risk score increased by {{ comparison.risk.score_delta }} point(s).</p>
+            {% elif comparison.risk.score_delta < 0 %}
+            <p class="verdict-success">Risk score decreased by {{ comparison.risk.score_delta | abs }} point(s).</p>
+            {% else %}
+            <p class="verdict-neutral">Risk score has not changed.</p>
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- ports comparison card -->
+    <div class="content-card ports-compare-card">
+        <h2>Port Changes</h2>
+        {% if comparison.ports.changed %}
+            {% if comparison.ports.new %}
+            <div class="port-delta-group">
+                <h3>New Open Ports (Added Risk)</h3>
+                <div class="ports-grid">
+                    {% for port in comparison.ports.new %}
+                    <div class="port-card port-added">
+                        <span class="port-number">{{ port }}</span>
+                        <span class="port-status">New</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            
+            {% if comparison.ports.closed %}
+            <div class="port-delta-group">
+                <h3>Closed Ports (Reduced Exposure)</h3>
+                <div class="ports-grid">
+                    {% for port in comparison.ports.closed %}
+                    <div class="port-card port-removed">
+                        <span class="port-number">{{ port }}</span>
+                        <span class="port-status">Closed</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        {% else %}
+        <p class="no-changes">No changes in open port states detected.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- subdomains and exposures comparison cards -->
+<div class="compare-grid">
+    <!-- subdomains comparison card -->
+    <div class="content-card">
+        <h2>Subdomain Changes</h2>
+        {% if comparison.subdomains.changed %}
+            {% if comparison.subdomains.new %}
+            <div class="port-delta-group">
+                <h3>New Subdomains Discovered</h3>
+                <ul class="ns-list" style="margin-left:15px;color:var(--risk-low);">
+                    {% for sub in comparison.subdomains.new %}
+                    <li>{{ sub }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% if comparison.subdomains.removed %}
+            <div class="port-delta-group">
+                <h3>Subdomains No Longer Resolving</h3>
+                <ul class="ns-list" style="margin-left:15px;color:var(--text-muted);">
+                    {% for sub in comparison.subdomains.removed %}
+                    <li>{{ sub }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        {% else %}
+        <p class="no-changes">No changes in active DNS subdomains detected.</p>
+        {% endif %}
+    </div>
+
+    <!-- exposures comparison card -->
+    <div class="content-card">
+        <h2>Web Exposure Changes</h2>
+        {% if comparison.exposures.changed %}
+            {% if comparison.exposures.new %}
+            <div class="port-delta-group">
+                <h3>New Exposed Sensitive Paths (High Warning)</h3>
+                <ul class="ns-list" style="margin-left:15px;color:var(--risk-high);">
+                    {% for exp in comparison.exposures.new %}
+                    <li>{{ exp }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% if comparison.exposures.fixed %}
+            <div class="port-delta-group">
+                <h3>Resolved Exposures (Remediated)</h3>
+                <ul class="ns-list" style="margin-left:15px;color:var(--risk-low);">
+                    {% for exp in comparison.exposures.fixed %}
+                    <li>{{ exp }} (now protected/removed)</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        {% else %}
+        <p class="no-changes">No changes in sensitive web file exposures detected.</p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- detailed service delta listings -->
+<div class="content-card detailed-delta-card">
+    <h2>Additional Changes</h2>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>Baseline State</th>
+                    <th>Latest State</th>
+                    <th>Change Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- dns delta -->
+                <tr>
+                    <td><strong>DNS</strong></td>
+                    <td>
+                        {{ baseline.dns.data.a_records | join(', ') if baseline.dns.data.a_records else 'None' }}
+                    </td>
+                    <td>
+                        {{ scan.dns.data.a_records | join(', ') if scan.dns.data.a_records else 'None' }}
+                    </td>
+                    <td>
+                        {% if comparison.dns.changed %}
+                            {% if comparison.dns.new_a %}
+                            <div class="text-success">+ {{ comparison.dns.new_a | join(', ') }}</div>
+                            {% endif %}
+                            {% if comparison.dns.removed_a %}
+                            <div class="text-error">- {{ comparison.dns.removed_a | join(', ') }}</div>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-muted">No change</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                
+                <!-- web service delta -->
+                <tr>
+                    <td><strong>Web Status</strong></td>
+                    <td>HTTP {{ comparison.web.baseline_status or 'None' }}</td>
+                    <td>HTTP {{ comparison.web.latest_status or 'None' }}</td>
+                    <td>
+                        {% if comparison.web.status_changed %}
+                        <span class="text-warning">Status code changed</span>
+                        {% else %}
+                        <span class="text-muted">No change</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                
+                <!-- web header security delta -->
+                <tr>
+                    <td><strong>Web Security Headers</strong></td>
+                    <td>
+                        Missing: {{ baseline.web.data.missing_headers | length }}
+                    </td>
+                    <td>
+                        Missing: {{ scan.web.data.missing_headers | length }}
+                    </td>
+                    <td>
+                        {% if comparison.web.new_missing_headers %}
+                        <div class="text-error">New missing: {{ comparison.web.new_missing_headers | join(', ') }}</div>
+                        {% endif %}
+                        {% if comparison.web.resolved_headers %}
+                        <div class="text-success">Resolved: {{ comparison.web.resolved_headers | join(', ') }}</div>
+                        {% endif %}
+                        {% if not comparison.web.new_missing_headers and not comparison.web.resolved_headers %}
+                        <span class="text-muted">No change</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                
+                <!-- tls delta -->
+                <tr>
+                    <td><strong>TLS Issuer</strong></td>
+                    <td>{{ baseline.tls.data.issuer or 'None' }}</td>
+                    <td>{{ scan.tls.data.issuer or 'None' }}</td>
+                    <td>
+                        {% if comparison.tls.issuer_changed %}
+                        <span class="text-warning">Issuer changed</span>
+                        {% else %}
+                        <span class="text-muted">No change</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                
+                <tr>
+                    <td><strong>TLS Certificate Expiration</strong></td>
+                    <td>{{ baseline.tls.data.expiration or 'None' }}</td>
+                    <td>{{ scan.tls.data.expiration or 'None' }}</td>
+                    <td>
+                        {% if comparison.tls.expiration_changed %}
+                        <span class="text-warning">Expiration dates differ</span>
+                        {% else %}
+                        <span class="text-muted">No change</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="compare-actions">
+    <a href="{{ url_for('results', scan_id=scan.id) }}" class="btn btn-secondary">Back to Results</a>
+</div>
+{% endblock %}

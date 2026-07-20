@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- home page target submission form and simulated terminal view -->
+<div class="content-card hero-section">
+    <h1>Website Reconnaissance Engine</h1>
+    <p class="subtitle">Run safe port scans, DNS lookups, SSL/TLS evaluations, subdomain mappings, and web exposure checks against authorized targets.</p>
+</div>
+
+<div class="content-card form-card">
+    {% if error %}
+    <div class="error-banner">
+        <p>{{ error }}</p>
+    </div>
+    {% endif %}
+
+    <form action="{{ url_for('index') }}" method="POST" id="scan-form" class="recon-form">
+        <div class="form-group">
+            <label for="target">Website Domain or URL</label>
+            <input type="text" id="target" name="target" placeholder="e.g., example.com, https://example.com" required autocomplete="off">
+            <small class="form-help">Supports domain names and website URLs. Direct IP scanning is disabled.</small>
+        </div>
+
+        <div class="form-group">
+            <label for="ticket_id">Ticket / Reference ID (Optional)</label>
+            <input type="text" id="ticket_id" name="ticket_id" placeholder="e.g., ticket-10294" autocomplete="off">
+            <small class="form-help">Records internal reference code inside scan metadata</small>
+        </div>
+
+        <div class="form-group checkbox-group">
+            <label class="checkbox-container">
+                <input type="checkbox" id="authorized" name="authorized">
+                <span class="checkmark"></span>
+                <span class="label-text">I confirm that I have authorized permission to perform reconnaissance on this website.</span>
+            </label>
+        </div>
+
+        <button type="submit" id="submit-btn" class="btn btn-primary" disabled>Start Analysis</button>
+    </form>
+</div>
+
+<!-- interactive simulated terminal console loader -->
+<div id="loader-overlay" class="loader-overlay hidden">
+    <!-- animated radar scanner grid sweep -->
+    <div class="radar-container">
+        <div class="radar-grid"></div>
+        <div class="radar-sweep"></div>
+    </div>
+    
+    <!-- live scan progress pipeline stepper -->
+    <div class="stepper-container">
+        <div class="stepper-pipeline">
+            <div class="step-node active">
+                <div class="step-bullet">1</div>
+                <div class="step-label">Auth</div>
+            </div>
+            <div class="step-node">
+                <div class="step-bullet">2</div>
+                <div class="step-label">DNS</div>
+            </div>
+            <div class="step-node">
+                <div class="step-bullet">3</div>
+                <div class="step-label">Ports</div>
+            </div>
+            <div class="step-node">
+                <div class="step-bullet">4</div>
+                <div class="step-label">Subdomains</div>
+            </div>
+            <div class="step-node">
+                <div class="step-bullet">5</div>
+                <div class="step-label">Exposures</div>
+            </div>
+            <div class="step-node">
+                <div class="step-bullet">6</div>
+                <div class="step-label">Grading</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="terminal-container">
+        <div class="terminal-header">
+            <div class="terminal-buttons">
+                <span class="term-btn term-close"></span>
+                <span class="term-btn term-min"></span>
+                <span class="term-btn term-max"></span>
+            </div>
+            <div class="terminal-title">reconx@defensive-recon-console:~</div>
+        </div>
+        <div class="terminal-body" id="terminal-body">
+            <div class="term-line"><span class="term-prompt">reconx$</span> ./reconx --target <span id="term-target-display">host</span> --verbose</div>
+            <div class="term-line text-muted">Initializing ReconX core systems...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

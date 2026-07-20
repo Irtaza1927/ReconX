@@ -1,0 +1,653 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- results page showing details of specific scan -->
+<div class="results-header content-card">
+    <div class="header-main">
+        <div>
+            <span class="badge badge-host">{{ scan.target.host }}</span>
+            <h1>Scan Results</h1>
+            <p class="timestamp">Scanned on {{ scan.timestamp }} | Ticket: {{ scan.authorization.ticket_id }}</p>
+        </div>
+        <div class="header-actions">
+            <a href="{{ url_for('export_report_route', scan_id=scan.id) }}" target="_blank" class="btn btn-primary">Download PDF Report</a>
+            <a href="{{ url_for('export_scan_route', scan_id=scan.id) }}" class="btn btn-secondary">Download JSON</a>
+            {% if has_baseline %}
+            <a href="{{ url_for('compare', scan_id=scan.id) }}" class="btn btn-secondary">Compare with Baseline</a>
+            {% endif %}
+            <button id="set-baseline-btn" data-scan-id="{{ scan.id }}" class="btn btn-secondary {% if is_current_baseline %}disabled{% endif %}">
+                {% if is_current_baseline %}Current Baseline{% else %}Set as Baseline{% endif %}
+            </button>
+        </div>
+    </div>
+    
+    <!-- technology stack indicators -->
+    {% if scan.technologies %}
+    <div class="tech-stack-section">
+        <h3>Detected Technologies</h3>
+        <div class="tech-badges-grid">
+            {% for tech in scan.technologies %}
+            <span class="badge {{ tech.badge }}" title="Category: {{ tech.category }}">{{ tech.name }}</span>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- risk level summary banner with gauge chart -->
+    <div class="risk-summary {{ scan.risk.level }}-risk-bg">
+        <div class="gauge-container">
+            <div class="gauge-circle" data-score="{{ scan.risk.score }}">
+                <div class="gauge-content">
+                    <div class="gauge-score">{{ scan.risk.score }}</div>
+                    <div class="gauge-label">Score</div>
+                </div>
+            </div>
+        </div>
+        <div class="risk-description">
+            <div class="risk-badge {{ scan.risk.level }}-risk-badge" style="margin-bottom: 8px;">{{ scan.risk.level | capitalize }} Risk</div>
+            <p>The ruleset engine identified {{ scan.risk.findings|length }} finding(s). This target qualifies for a {{ scan.risk.level }} risk rating.</p>
+        </div>
+    </div>
+</div>
+
+<!-- tabs navigation -->
+<div class="tabs-container">
+    <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="risk">Findings ({{ scan.risk.findings|length }})</button>
+        <button class="tab-btn" data-tab="dns">DNS Data</button>
+        <button class="tab-btn" data-tab="subdomains">Subdomains ({{ scan.subdomains.data.resolved_subdomains|length if scan.subdomains else 0 }})</button>
+        <button class="tab-btn" data-tab="web">Web Security</button>
+        <button class="tab-btn" data-tab="exposures">Web Exposures</button>
+        <button class="tab-btn" data-tab="ports">Open Ports ({{ scan.ports.data.open_ports|length }})</button>
+        <button class="tab-btn" data-tab="tls">TLS / SSL</button>
+        <button class="tab-btn" data-tab="whois">WHOIS Details</button>
+    </div>
+    
+    <div class="tabs-content">
+        <!-- risk findings tab -->
+        <div class="tab-pane active" id="risk">
+            <div class="content-card tab-card">
+                <h2>Security Engine Findings</h2>
+                <small class="helper-text" style="display:block;margin-bottom:15px;">Click on a finding to toggle details and remediation steps.</small>
+                {% if scan.risk.findings %}
+                <ul class="findings-list">
+                    {% for finding in scan.risk.findings %}
+                    <li class="finding-wrapper">
+                        <div class="finding-item {{ finding.severity }}-finding-border accordion-trigger">
+                            <span class="finding-severity badge-{{ finding.severity }}">{{ finding.severity }}</span>
+                            <span class="finding-message">{{ finding.message }}</span>
+                            <span class="accordion-arrow">&darr;</span>
+                        </div>
+                        <div class="finding-details hidden">
+                            <div class="remediation-box">
+                                <h4>Remediation Suggestion</h4>
+                                {% if "port 80" in finding.message.lower() %}
+                                <p>Enforce SSL/TLS redirection on the web server (redirect HTTP requests to HTTPS on port 443).</p>
+                                <pre class="code-box"># nginx configuration redirect
+server {
+    listen 80;
+    server_name {{ scan.target.host }};
+    return 301 https://$host$request_uri;
+}</pre>
+                                {% elif "development" in finding.message.lower() or "alternate" in finding.message.lower() %}
+                                <p>Restrict access to this development or alternate port using firewall rules (like IPTables or security groups) so it is only accessible inside your local network.</p>
+                                <pre class="code-box"># block alternate port on ufw firewall
+sudo ufw deny from any to any port {{ finding.message.split('port ')[1].split(' ')[0] }}</pre>
+                                {% elif "tls certificate is expired" in finding.message.lower() %}
+                                <p>Renew the expired SSL/TLS certificate immediately using a certified authority like Let's Encrypt or your domain registrar.</p>
+                                <pre class="code-box"># renew certbot let's encrypt certificates
+sudo certbot renew</pre>
+                                {% elif "self signed" in finding.message.lower() %}
+                                <p>Replace the self-signed certificate with a certificate signed by a globally trusted Certificate Authority (CA) to avoid browser warnings.</p>
+                                {% elif "missing secure web response header" in finding.message.lower() %}
+                                    {% set hdr = finding.message.split('header: ')[1].split('.')[0] %}
+                                    <p>Configure the web server to send the missing security header `{{ hdr }}` in every response.</p>
+                                    {% if hdr == "Content-Security-Policy" %}
+                                    <pre class="code-box"># secure content security policy header example
+Content-Security-Policy: default-src 'self'; script-src 'self' https://trustedscripts.com;</pre>
+                                    {% elif hdr == "Strict-Transport-Security" %}
+                                    <pre class="code-box"># force https for 1 year including subdomains
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload</pre>
+                                    {% elif hdr == "X-Frame-Options" %}
+                                    <pre class="code-box"># prevent site framing to avoid clickjacking
+X-Frame-Options: DENY</pre>
+                                    {% elif hdr == "X-Content-Type-Options" %}
+                                    <pre class="code-box"># block mime sniffing
+X-Content-Type-Options: nosniff</pre>
+                                    {% elif hdr == "Referrer-Policy" %}
+                                    <pre class="code-box"># limit referral leaks when navigating away
+Referrer-Policy: same-origin</pre>
+                                    {% endif %}
+                                {% elif ".env" in finding.message.lower() %}
+                                <p>Prevent the `.env` database configuration file from being served publicly. Remove it from the web document root or write a redirect rule to block access to hidden files starting with a dot.</p>
+                                <pre class="code-box"># nginx configuration blocking dot files access
+location ~ /\. {
+    deny all;
+}</pre>
+                                {% elif ".git" in finding.message.lower() %}
+                                <p>Block access to git folders and local repository details to prevent database schemas and source code leakage.</p>
+                                <pre class="code-box"># apache configuration blocking git access
+RedirectMatch 404 /\.git</pre>
+                                {% elif "backup.zip" in finding.message.lower() %}
+                                <p>Remove development/server backups from the public web root immediately to prevent database dumps or source code downloads.</p>
+                                {% elif "administrative panel" in finding.message.lower() or "administrative path" in finding.message.lower() %}
+                                <p>Restrict access to administrative paths (like `/admin` or `/wp-admin`) using IP whitelisting or secondary HTTP authentication.</p>
+                                <pre class="code-box"># restrict access to ip in nginx configuration
+location /admin {
+    allow 192.168.1.50;
+    deny all;
+}</pre>
+                                {% elif "security.txt" in finding.message.lower() %}
+                                <p>Create a standard `security.txt` file at `/.well-known/security.txt` containing contact details (email/form) for security researchers to report findings.</p>
+                                <pre class="code-box"># typical security.txt structure
+Contact: mailto:security@{{ scan.target.host }}
+Expires: 2027-01-01T12:00:00.000Z</pre>
+                                {% elif "smb" in finding.message.lower() or "microsoft rpc" in finding.message.lower() or "netbios" in finding.message.lower() %}
+                                <p>Block Windows networking ports (135, 139, 445) from external access using firewall rules. These services should only be accessible on trusted internal networks.</p>
+                                <pre class="code-box"># block smb and rpc ports with ufw firewall
+sudo ufw deny from any to any port 135
+sudo ufw deny from any to any port 139
+sudo ufw deny from any to any port 445</pre>
+                                {% elif "telnet" in finding.message.lower() %}
+                                <p>Disable the Telnet service immediately and replace it with SSH for encrypted remote access.</p>
+                                <pre class="code-box"># disable telnet and install ssh
+sudo systemctl stop telnet
+sudo systemctl disable telnet
+sudo apt install openssh-server</pre>
+                                {% elif "ftp" in finding.message.lower() %}
+                                <p>Replace unencrypted FTP with SFTP or FTPS. If FTP must remain, restrict access to trusted IP addresses only.</p>
+                                {% elif "smtp" in finding.message.lower() %}
+                                <p>Configure the SMTP relay to require authentication and restrict access to authorized senders only to prevent open relay abuse.</p>
+                                {% elif "remote desktop" in finding.message.lower() or "rdp" in finding.message.lower() %}
+                                <p>Restrict RDP access behind a VPN or enable Network Level Authentication (NLA). Never expose RDP directly to the internet.</p>
+                                {% elif "web.config" in finding.message.lower() %}
+                                <p>The IIS web.config file contains sensitive server configuration. Restrict access using request filtering rules.</p>
+                                <pre class="code-box">&lt;!-- add to web.config request filtering --&gt;
+&lt;security&gt;
+  &lt;requestFiltering&gt;
+    &lt;hiddenSegments&gt;
+      &lt;add segment="web.config" /&gt;
+    &lt;/hiddenSegments&gt;
+  &lt;/requestFiltering&gt;
+&lt;/security&gt;</pre>
+                                {% elif "elmah" in finding.message.lower() %}
+                                <p>Restrict access to the ELMAH error logging handler to localhost or authenticated administrators only.</p>
+                                <pre class="code-box">&lt;!-- restrict elmah to localhost in web.config --&gt;
+&lt;location path="elmah.axd"&gt;
+  &lt;system.web&gt;
+    &lt;authorization&gt;
+      &lt;deny users="*" /&gt;
+    &lt;/authorization&gt;
+  &lt;/system.web&gt;
+&lt;/location&gt;</pre>
+                                {% elif "trace.axd" in finding.message.lower() %}
+                                <p>Disable ASP.NET tracing in the production web.config by setting trace enabled to false.</p>
+                                <pre class="code-box">&lt;!-- disable tracing in web.config --&gt;
+&lt;system.web&gt;
+  &lt;trace enabled="false" /&gt;
+&lt;/system.web&gt;</pre>
+                                {% elif "phpinfo" in finding.message.lower() %}
+                                <p>Delete the phpinfo.php file from the web root immediately. It exposes full server configuration, PHP modules, and environment variables.</p>
+                                {% else %}
+                                <p>Review the configuration on the hosting server and secure or restrict public access to this service.</p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="no-findings">No significant risks identified by the ruleset engine.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- dns tab -->
+        <div class="tab-pane" id="dns">
+            <div class="content-card tab-card">
+                <h2>DNS Records</h2>
+                {% if scan.dns.errors %}
+                <div class="warning-banner">
+                    <p>Issues during DNS lookup: {{ scan.dns.errors|join(', ') }}</p>
+                </div>
+                {% endif %}
+                
+                <div class="table-wrapper">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Record Type</th>
+                                <th>Resolved Values</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% if scan.dns.data.reverse_dns %}
+                            <tr>
+                                <td><strong>Reverse DNS (PTR)</strong></td>
+                                <td>{{ scan.dns.data.reverse_dns }}</td>
+                            </tr>
+                            {% endif %}
+                            <tr>
+                                <td><strong>IPv4 Addresses (A)</strong></td>
+                                <td>
+                                    {% if scan.dns.data.a_records %}
+                                        {% for a in scan.dns.data.a_records %}
+                                            <div class="record-value">{{ a }}</div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="empty-value">None found</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>IPv6 Addresses (AAAA)</strong></td>
+                                <td>
+                                    {% if scan.dns.data.aaaa_records %}
+                                        {% for aaaa in scan.dns.data.aaaa_records %}
+                                            <div class="record-value">{{ aaaa }}</div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="empty-value">None found</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Mail Servers (MX)</strong></td>
+                                <td>
+                                    {% for mx in scan.dns.data.mx_records %}
+                                        <div class="record-value helper-text">{{ mx }}</div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>Text Records (TXT)</strong></td>
+                                <td>
+                                    {% for txt in scan.dns.data.txt_records %}
+                                        <div class="record-value helper-text">{{ txt }}</div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                            {% if scan.dns.data.ns_records %}
+                            <tr>
+                                <td><strong>Name Servers (NS)</strong></td>
+                                <td>
+                                    {% for ns in scan.dns.data.ns_records %}
+                                        <div class="record-value">{{ ns }}</div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                            {% if scan.dns.data.cname_records %}
+                            <tr>
+                                <td><strong>Canonical Name (CNAME)</strong></td>
+                                <td>
+                                    {% for cname in scan.dns.data.cname_records %}
+                                        <div class="record-value">{{ cname }}</div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                            {% endif %}
+                            {% if scan.dns.data.geolocation and scan.dns.data.geolocation.lat != 0.0 %}
+                            <tr>
+                                <td><strong>Server Geolocation</strong></td>
+                                <td>
+                                    <div class="world-map-wrapper">
+                                        <!-- inline simplified svg map projection path -->
+                                        <svg viewBox="0 0 1008 651" width="100%" height="auto" style="display: block; max-height: 220px; opacity: 0.85;">
+                                            <rect width="1008" height="651" fill="none"/>
+                                            <path d="M150,150 L220,120 L280,160 L310,280 L200,450 L120,400 Z" fill="var(--border-color)"/>
+                                            <path d="M480,120 L580,100 L680,110 L780,180 L820,320 L720,500 L620,480 Z" fill="var(--border-color)"/>
+                                            <path d="M380,380 L440,320 L500,480 L420,550 Z" fill="var(--border-color)"/>
+                                            <path d="M720,420 L780,400 L820,480 L750,500 Z" fill="var(--border-color)"/>
+                                        </svg>
+                                        <!-- project target lat long onto percentage positioning -->
+                                        {% set lon = scan.dns.data.geolocation.lon %}
+                                        {% set lat = scan.dns.data.geolocation.lat %}
+                                        {% set pin_x = (lon + 180) * (100 / 360) %}
+                                        {% set pin_y = (90 - lat) * (100 / 180) %}
+                                        <div class="map-locator-pin" style="left: {{ pin_x }}%; top: {{ pin_y }}%;"></div>
+                                    </div>
+                                    <div class="map-details-card">
+                                        <p><strong>Geographic City / Country:</strong> {{ scan.dns.data.geolocation.city }}, {{ scan.dns.data.geolocation.country }}</p>
+                                        <p><strong>Coordinates (Lat / Lon):</strong> {{ lat }} , {{ lon }}</p>
+                                        <p><strong>Autonomous ISP Owner:</strong> {{ scan.dns.data.geolocation.isp }}</p>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- subdomains tab -->
+        <div class="tab-pane" id="subdomains">
+            <div class="content-card tab-card">
+                <h2>Subdomain Mapping Resolver</h2>
+                {% if scan.subdomains.errors %}
+                <div class="warning-banner">
+                    <p>Errors scanning subdomains: {{ scan.subdomains.errors|join(', ') }}</p>
+                </div>
+                {% endif %}
+
+                {% if scan.subdomains.data.resolved_subdomains %}
+                <div class="subdomain-filter-group" style="margin-bottom:15px;display:flex;justify-content:space-between;align-items:center;">
+                    <p class="summary-text" style="margin-bottom:0;">Detected <span id="sub-count">{{ scan.subdomains.data.resolved_subdomains|length }}</span> active subdomains resolving in DNS.</p>
+                    <input type="text" id="subdomain-search" placeholder="Filter subdomains..." style="background:rgba(0,0,0,0.3);border:1px solid var(--border-color);border-radius:4px;padding:6px 12px;color:var(--text-main);outline:none;font-size:13px;">
+                </div>
+                <div class="table-wrapper">
+                    <table class="data-table" id="subdomains-table">
+                        <thead>
+                            <tr>
+                                <th>Subdomain Hostname</th>
+                                <th>Resolved IP Address</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sub in scan.subdomains.data.resolved_subdomains %}
+                            <tr class="subdomain-row">
+                                <td class="subdomain-name"><strong>{{ sub.subdomain }}</strong></td>
+                                <td class="record-value">{{ sub.ip }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p>No active subdomains were resolved for this target host.</p>
+                {% endif %}
+                <div class="ports-list-footer">
+                    {% if scan.subdomains.data.root_domain %}
+                    <p class="helper-text">Root domain scanned: <strong>{{ scan.subdomains.data.root_domain }}</strong></p>
+                    {% endif %}
+                    <p class="helper-text">Probed {{ scan.subdomains.data.subdomains_scanned|length }} common subdomain prefixes.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- web tab -->
+        <div class="tab-pane" id="web">
+            <div class="content-card tab-card">
+                <h2>Web Server Check</h2>
+                {% if scan.web.errors %}
+                <div class="error-banner">
+                    <p>Failed to analyze web server: {{ scan.web.errors|join(', ') }}</p>
+                </div>
+                {% endif %}
+                
+                {% if scan.web.data.url_scanned %}
+                <div class="web-meta">
+                    <p><strong>Scanned URL:</strong> {{ scan.web.data.url_scanned }}</p>
+                    <p><strong>HTTP Status:</strong> <span class="badge badge-status">{{ scan.web.data.status_code }}</span></p>
+                    <p><strong>Server Disclosure:</strong> {{ scan.web.data.server }}</p>
+                </div>
+                
+                {% if scan.web.data.redirect_chain %}
+                <div class="redirects-section">
+                    <h3>Redirect Path</h3>
+                    <ol class="redirects-list">
+                        {% for step in scan.web.data.redirect_chain %}
+                        <li>{{ step }}</li>
+                        {% endfor %}
+                    </ol>
+                </div>
+                {% endif %}
+                
+                <div class="header-compliance">
+                    <h3>Security Header Status</h3>
+                    <div class="headers-check-grid">
+                        <div class="header-status-card header-compliant">
+                            <h4>Compliant Security Headers</h4>
+                            {% set compl_count = 5 - scan.web.data.missing_headers|length %}
+                            <p class="score-display">{{ compl_count }} / 5</p>
+                        </div>
+                        <div class="header-status-card header-missing">
+                            <h4>Missing Headers</h4>
+                            {% if scan.web.data.missing_headers %}
+                            <ul>
+                                {% for header in scan.web.data.missing_headers %}
+                                <li>{{ header }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <p class="all-set">All secure headers present</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="raw-headers">
+                    <h3>All Response Headers</h3>
+                    <pre class="code-box">{% for k, v in scan.web.data.headers.items() %}{{ k }}: {{ v }}
+{% endfor %}</pre>
+                </div>
+                {% else %}
+                <p>No web scan data captured. Web server might be offline or target is not configured for web services.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- web exposures tab -->
+        <div class="tab-pane" id="exposures">
+            <div class="content-card tab-card">
+                <h2>Web Exposures Scan Findings</h2>
+                {% if scan.exposures.errors %}
+                <div class="warning-banner">
+                    <p>Errors scanning exposures: {{ scan.exposures.errors|join(', ') }}</p>
+                </div>
+                {% endif %}
+
+                {% if scan.exposures.data.robots.exists or scan.exposures.data.security_txt.exists or scan.exposures.data.exposed_paths %}
+                
+                <!-- robots & security.txt configuration status -->
+                <div class="headers-check-grid">
+                    <div class="header-status-card {% if scan.exposures.data.robots.exists %}header-compliant{% else %}header-missing{% endif %}">
+                        <h4>Robots.txt Status</h4>
+                        {% if scan.exposures.data.robots.exists %}
+                        <p class="all-set">File robots.txt found</p>
+                        <p class="helper-text"><a href="{{ scan.exposures.data.robots.url }}" target="_blank" class="nav-link" style="padding:0;text-decoration:underline;">View robots.txt</a></p>
+                        {% if scan.exposures.data.robots.disallowed_paths %}
+                        <p class="helper-text" style="margin-top:10px;"><strong>Disallowed paths found:</strong></p>
+                        <ul style="margin-left:20px;font-size:12px;color:var(--text-muted);">
+                            {% for path in scan.exposures.data.robots.disallowed_paths %}
+                            <li>{{ path }}</li>
+                            {% endfor %}
+                        </ul>
+                        {% endif %}
+                        {% else %}
+                        <p class="text-warning">File robots.txt was not found</p>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="header-status-card {% if scan.exposures.data.security_txt.exists %}header-compliant{% else %}header-missing{% endif %}">
+                        <h4>Security.txt Configuration</h4>
+                        {% if scan.exposures.data.security_txt.exists %}
+                        <p class="all-set">File security.txt found</p>
+                        <p class="helper-text"><a href="{{ scan.exposures.data.security_txt.url }}" target="_blank" class="nav-link" style="padding:0;text-decoration:underline;">View contact profile</a></p>
+                        {% else %}
+                        <p class="text-error">Missing security.txt contact file</p>
+                        <p class="helper-text">File security.txt defines vulnerability reporting details for security researchers.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- sensitive files paths check findings -->
+                <h3>Sensitive Paths Check</h3>
+                <div class="table-wrapper" style="margin-top:15px;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Path</th>
+                                <th>Description</th>
+                                <th>HTTP Status</th>
+                                <th>Exposure State</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in scan.exposures.data.exposed_paths %}
+                            <tr>
+                                <td><strong>{{ item.path }}</strong></td>
+                                <td class="helper-text">{{ item.description }}</td>
+                                <td><span class="badge badge-host">{{ item.status_code }}</span></td>
+                                <td>
+                                    {% if item.exposed %}
+                                    <span class="badge high-risk-badge">Exposed (Critical)</span>
+                                    {% else %}
+                                        {% if item.status_code == 403 %}
+                                        <span class="badge medium-risk-badge">Forbidden (Protected)</span>
+                                        {% else %}
+                                        <span class="badge low-risk-badge">Not Found</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p>No exposure checks could be completed. Target is likely offline or did not respond to queries.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- ports tab -->
+        <div class="tab-pane" id="ports">
+            <div class="content-card tab-card">
+                <h2>Open Ports Heatmap Grid</h2>
+                <p class="summary-text">Scanned all privileged ports (1 to 1024) using {{ scan.ports.data.scanner_used or 'socket' }} probing. Hover over cells to see service mappings.</p>
+                
+                <!-- 32x32 interactive heatmap grid -->
+                <div class="heatmap-grid">
+                    {% for port in range(1, 1025) %}
+                        {% set port_str = port | string %}
+                        {% set is_open = port in scan.ports.data.open_ports %}
+                        {% set cell_class = "" %}
+                        {% set svc = "Closed" %}
+                        
+                        {% if is_open %}
+                            {% set svc = scan.ports.data.services[port_str] or "Unknown Service" %}
+                            {% if port in [80, 443] %}
+                                {% set cell_class = "open-http" %}
+                            {% elif port in [3000, 5000, 8000, 8080, 8443] %}
+                                {% set cell_class = "open-dev" %}
+                            {% else %}
+                                {% set cell_class = "open-dangerous" %}
+                            {% endif %}
+                        {% endif %}
+                        
+                        <div class="heatmap-cell {{ cell_class }}">
+                            <div class="heatmap-tooltip">Port {{ port }} ({{ svc }})</div>
+                        </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="heatmap-legend">
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color);"></span>
+                        <span>Closed / Filtered</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: var(--risk-low);"></span>
+                        <span>Standard Web (80, 443)</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: var(--risk-medium);"></span>
+                        <span>Alternate Web / Dev Services</span>
+                    </div>
+                    <div class="legend-item">
+                        <span class="legend-color" style="background: var(--risk-high);"></span>
+                        <span>Dangerous Port (SMB/RPC/FTP)</span>
+                    </div>
+                </div>
+                
+                <div class="ports-list-footer" style="margin-top:20px;">
+                    <p class="helper-text">Detected open port count: <strong>{{ scan.ports.data.open_ports|length }}</strong></p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- tls tab -->
+        <div class="tab-pane" id="tls">
+            <div class="content-card tab-card">
+                <h2>TLS Certificate Details</h2>
+                {% if not scan.tls.data.has_tls %}
+                <p class="no-tls-text">TLS/SSL services not detected or unreachable on port 443.</p>
+                {% if scan.tls.data.error_message %}
+                <div class="error-banner">
+                    <p>{{ scan.tls.data.error_message }}</p>
+                </div>
+                {% endif %}
+                {% else %}
+                
+                {% if not scan.tls.data.verified %}
+                <div class="warning-banner">
+                    <p><strong>Certificate Validation Failed:</strong> {{ scan.tls.data.error_message }}</p>
+                </div>
+                {% endif %}
+                
+                <div class="tls-grid">
+                    <div class="tls-meta-card">
+                        <h3>Subject (Common Name)</h3>
+                        <p class="val">{{ scan.tls.data.subject }}</p>
+                    </div>
+                    <div class="tls-meta-card">
+                        <h3>Issuer</h3>
+                        <p class="val">{{ scan.tls.data.issuer }}</p>
+                    </div>
+                    <div class="tls-meta-card">
+                        <h3>Expiration Date</h3>
+                        <p class="val">{{ scan.tls.data.expiration }}</p>
+                    </div>
+                    <div class="tls-meta-card">
+                        <h3>Validity Status</h3>
+                        {% if scan.tls.data.expired %}
+                        <p class="val expired-text">Expired</p>
+                        {% else %}
+                        <p class="val ok-text">Valid ({{ scan.tls.data.days_left }} days remaining)</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- whois tab -->
+        <div class="tab-pane" id="whois">
+            <div class="content-card tab-card">
+                <h2>WHOIS Details</h2>
+                {% if scan.whois.errors %}
+                <div class="warning-banner">
+                    <p>{{ scan.whois.errors|join(', ') }}</p>
+                </div>
+                {% endif %}
+                
+                {% if scan.whois.data.raw %}
+                <div class="whois-meta">
+                    <p><strong>Registrar:</strong> {{ scan.whois.data.registrar or 'unknown' }}</p>
+                    <p><strong>Creation Date:</strong> {{ scan.whois.data.creation_date or 'unknown' }}</p>
+                    <p><strong>Expiration Date:</strong> {{ scan.whois.data.expiration_date or 'unknown' }}</p>
+                    
+                    {% if scan.whois.data.name_servers %}
+                    <p><strong>Name Servers:</strong></p>
+                    <ul class="ns-list">
+                        {% for ns in scan.whois.data.name_servers %}
+                        <li>{{ ns }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+                
+                <div class="raw-whois">
+                    <h3>Raw WHOIS Data</h3>
+                    <textarea class="raw-whois-output" readonly>{{ scan.whois.data.raw }}</textarea>
+                </div>
+                {% else %}
+                <p>WHOIS records are not available for this target.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

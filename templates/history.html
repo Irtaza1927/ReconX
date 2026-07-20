@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- scan history list page -->
+<div class="content-card hero-section">
+    <h1>Reconnaissance History</h1>
+    <p class="subtitle">Search, filter, and manage completed website scans.</p>
+</div>
+
+<!-- history filters -->
+<div class="content-card filter-card">
+    <form action="{{ url_for('history') }}" method="GET" class="filter-form">
+        <div class="filter-row">
+            <div class="form-group flex-2">
+                <label for="search">Search Host or Ticket ID</label>
+                <input type="text" id="search" name="search" placeholder="e.g., example.com, ticket-102" value="{{ search or '' }}">
+            </div>
+            
+            <div class="form-group flex-1">
+                <label for="risk">Filter by Risk</label>
+                <select id="risk" name="risk">
+                    <option value="">All Risk Levels</option>
+                    <option value="high" {% if risk == 'high' %}selected{% endif %}>High Risk</option>
+                    <option value="medium" {% if risk == 'medium' %}selected{% endif %}>Medium Risk</option>
+                    <option value="low" {% if risk == 'low' %}selected{% endif %}>Low Risk</option>
+                </select>
+            </div>
+            
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">Apply Filters</button>
+                <a href="{{ url_for('history') }}" class="btn btn-secondary">Reset</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- risk score timeline chart -->
+<div class="content-card timeline-chart-wrapper">
+    <h3>Historical Risk Score Trend</h3>
+    <p class="helper-text" style="margin-bottom: 15px;">Displays risk scores for the last 10 completed scans (newest scans on the right).</p>
+    <div id="history-line-chart" style="width: 100%; height: 160px;"></div>
+</div>
+
+<!-- scans list table -->
+<div class="content-card history-list-card">
+    <h2>Scan History Records</h2>
+    
+    {% if scans %}
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Target Host</th>
+                    <th>Scan Timestamp</th>
+                    <th>Ticket ID</th>
+                    <th>Risk Level</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in scans %}
+                <tr id="row-{{ s.id }}" class="history-row">
+                    <td>
+                        <strong>{{ s.host }}</strong>
+                        <div class="helper-text">{{ s.target }}</div>
+                    </td>
+                    <td>{{ s.timestamp }}</td>
+                    <td><span class="badge badge-ticket">{{ s.ticket_id }}</span></td>
+                    <td>
+                        <span class="badge {{ s.risk_level }}-risk-badge">{{ s.risk_level | capitalize }} Risk</span>
+                    </td>
+                    <!-- inline notes editor -->
+                    <td class="notes-cell">
+                        <div class="notes-container">
+                            <span class="notes-text" id="notes-text-{{ s.id }}">{{ s.notes or 'No notes added' }}</span>
+                            <div class="notes-editor-box hidden" id="editor-{{ s.id }}">
+                                <input type="text" id="input-{{ s.id }}" value="{{ s.notes }}" placeholder="Add notes..." class="notes-inline-input">
+                                <button class="btn-save-notes" data-scan-id="{{ s.id }}">&check;</button>
+                                <button class="btn-cancel-notes" data-scan-id="{{ s.id }}">&times;</button>
+                            </div>
+                            <button class="btn-edit-notes" data-scan-id="{{ s.id }}">&#9998;</button>
+                        </div>
+                    </td>
+                    <td class="actions-cell">
+                        <div style="display:flex;gap:8px;">
+                            <a href="{{ url_for('results', scan_id=s.id) }}" class="btn btn-sm btn-primary">View Details</a>
+                            <button class="btn btn-sm btn-secondary btn-delete-scan" data-scan-id="{{ s.id }}">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No scan history records match your search filters.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Start a New Scan</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
