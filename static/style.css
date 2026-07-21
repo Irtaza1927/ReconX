@@ -691,7 +691,29 @@ code {
 }
 .flex-1 { flex: 1; min-width: 180px; }
 .flex-2 { flex: 2; min-width: 250px; }
-.filter-actions { display: flex; gap: 10px; align-items: flex-end; padding-bottom: 2px; }
+
+/* Custom styled select dropdown with proper chevron arrow */
+.form-group select {
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a9c0' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+    padding-right: 44px;
+    cursor: pointer;
+}
+.form-group select:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ccff00' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* Filter action buttons properly aligned */
+.filter-actions {
+    display: flex; gap: 10px; align-items: center;
+    margin-bottom: 22px; /* match form-group bottom margin */
+}
+.filter-actions .btn {
+    height: 52px; /* match input height (15px padding top + 15px bottom + ~20px text + 2px border) */
+    white-space: nowrap;
+}
 
 .timeline-chart-wrapper h3 { font-family: var(--font-heading); font-size: 16px; font-weight: 700; }
 
