@@ -1,27 +1,26 @@
 {% extends 'base.html' %}
 
 {% block content %}
-<!-- results page showing details of specific scan -->
+<!-- results page -->
 <div class="results-header content-card">
     <div class="header-main">
         <div>
             <span class="badge badge-host">{{ scan.target.host }}</span>
             <h1>Scan Results</h1>
-            <p class="timestamp">Scanned on {{ scan.timestamp }} | Ticket: {{ scan.authorization.ticket_id }}</p>
+            <p class="timestamp">Scanned on {{ scan.timestamp }} | Ticket: {{ scan.authorization.ticket_id or 'N/A' }}</p>
         </div>
         <div class="header-actions">
-            <a href="{{ url_for('export_report_route', scan_id=scan.id) }}" target="_blank" class="btn btn-primary">Download PDF Report</a>
-            <a href="{{ url_for('export_scan_route', scan_id=scan.id) }}" class="btn btn-secondary">Download JSON</a>
+            <a href="{{ url_for('export_report_route', scan_id=scan.id) }}" target="_blank" class="btn btn-primary">Download PDF</a>
+            <a href="{{ url_for('export_scan_route', scan_id=scan.id) }}" class="btn btn-secondary">Export JSON</a>
             {% if has_baseline %}
-            <a href="{{ url_for('compare', scan_id=scan.id) }}" class="btn btn-secondary">Compare with Baseline</a>
+            <a href="{{ url_for('compare', scan_id=scan.id) }}" class="btn btn-secondary">Compare Baseline</a>
             {% endif %}
             <button id="set-baseline-btn" data-scan-id="{{ scan.id }}" class="btn btn-secondary {% if is_current_baseline %}disabled{% endif %}">
                 {% if is_current_baseline %}Current Baseline{% else %}Set as Baseline{% endif %}
             </button>
         </div>
     </div>
-    
-    <!-- technology stack indicators -->
+
     {% if scan.technologies %}
     <div class="tech-stack-section">
         <h3>Detected Technologies</h3>
@@ -32,8 +31,8 @@
         </div>
     </div>
     {% endif %}
-    
-    <!-- risk level summary banner with gauge chart -->
+
+    <!-- Risk gauge -->
     <div class="risk-summary {{ scan.risk.level }}-risk-bg">
         <div class="gauge-container">
             <div class="gauge-circle" data-score="{{ scan.risk.score }}">
@@ -44,13 +43,13 @@
             </div>
         </div>
         <div class="risk-description">
-            <div class="risk-badge {{ scan.risk.level }}-risk-badge" style="margin-bottom: 8px;">{{ scan.risk.level | capitalize }} Risk</div>
+            <div class="risk-badge {{ scan.risk.level }}-risk-badge">{{ scan.risk.level | capitalize }} Risk</div>
             <p>The ruleset engine identified {{ scan.risk.findings|length }} finding(s). This target qualifies for a {{ scan.risk.level }} risk rating.</p>
         </div>
     </div>
 </div>
 
-<!-- tabs navigation -->
+<!-- Tabs -->
 <div class="tabs-container">
     <div class="tabs-nav">
         <button class="tab-btn active" data-tab="risk">Findings ({{ scan.risk.findings|length }})</button>
@@ -62,25 +61,26 @@
         <button class="tab-btn" data-tab="tls">TLS / SSL</button>
         <button class="tab-btn" data-tab="whois">WHOIS Details</button>
     </div>
-    
+
     <div class="tabs-content">
-        <!-- risk findings tab -->
+
+        <!-- ═══ FINDINGS TAB ═══ -->
         <div class="tab-pane active" id="risk">
             <div class="content-card tab-card">
                 <h2>Security Engine Findings</h2>
-                <small class="helper-text" style="display:block;margin-bottom:15px;">Click on a finding to toggle details and remediation steps.</small>
+                <p class="helper-text" style="margin-bottom:16px;">Click on a finding to toggle details and remediation steps.</p>
                 {% if scan.risk.findings %}
                 <ul class="findings-list">
                     {% for finding in scan.risk.findings %}
                     <li class="finding-wrapper">
                         <div class="finding-item {{ finding.severity }}-finding-border accordion-trigger">
-                            <span class="finding-severity badge-{{ finding.severity }}">{{ finding.severity }}</span>
+                            <span class="finding-severity badge-{{ finding.severity }}">{{ finding.severity | upper }}</span>
                             <span class="finding-message">{{ finding.message }}</span>
-                            <span class="accordion-arrow">&darr;</span>
+                            <span class="accordion-arrow">▼</span>
                         </div>
                         <div class="finding-details hidden">
                             <div class="remediation-box">
-                                <h4>Remediation Suggestion</h4>
+                                <h4>💡 Remediation Suggestion</h4>
                                 {% if "port 80" in finding.message.lower() %}
                                 <p>Enforce SSL/TLS redirection on the web server (redirect HTTP requests to HTTPS on port 443).</p>
                                 <pre class="code-box"># nginx configuration redirect
@@ -90,18 +90,18 @@ server {
     return 301 https://$host$request_uri;
 }</pre>
                                 {% elif "development" in finding.message.lower() or "alternate" in finding.message.lower() %}
-                                <p>Restrict access to this development or alternate port using firewall rules (like IPTables or security groups) so it is only accessible inside your local network.</p>
+                                <p>Restrict access to this development or alternate port using firewall rules so it is only accessible inside your local network.</p>
                                 <pre class="code-box"># block alternate port on ufw firewall
 sudo ufw deny from any to any port {{ finding.message.split('port ')[1].split(' ')[0] }}</pre>
                                 {% elif "tls certificate is expired" in finding.message.lower() %}
-                                <p>Renew the expired SSL/TLS certificate immediately using a certified authority like Let's Encrypt or your domain registrar.</p>
+                                <p>Renew the expired SSL/TLS certificate immediately using a certified authority like Let's Encrypt.</p>
                                 <pre class="code-box"># renew certbot let's encrypt certificates
 sudo certbot renew</pre>
                                 {% elif "self signed" in finding.message.lower() %}
-                                <p>Replace the self-signed certificate with a certificate signed by a globally trusted Certificate Authority (CA) to avoid browser warnings.</p>
+                                <p>Replace the self-signed certificate with a certificate signed by a globally trusted Certificate Authority (CA).</p>
                                 {% elif "missing secure web response header" in finding.message.lower() %}
                                     {% set hdr = finding.message.split('header: ')[1].split('.')[0] %}
-                                    <p>Configure the web server to send the missing security header `{{ hdr }}` in every response.</p>
+                                    <p>Configure the web server to send the missing security header <code>{{ hdr }}</code> in every response.</p>
                                     {% if hdr == "Content-Security-Policy" %}
                                     <pre class="code-box"># secure content security policy header example
 Content-Security-Policy: default-src 'self'; script-src 'self' https://trustedscripts.com;</pre>
@@ -119,75 +119,51 @@ X-Content-Type-Options: nosniff</pre>
 Referrer-Policy: same-origin</pre>
                                     {% endif %}
                                 {% elif ".env" in finding.message.lower() %}
-                                <p>Prevent the `.env` database configuration file from being served publicly. Remove it from the web document root or write a redirect rule to block access to hidden files starting with a dot.</p>
+                                <p>Prevent the <code>.env</code> database configuration file from being served publicly.</p>
                                 <pre class="code-box"># nginx configuration blocking dot files access
 location ~ /\. {
     deny all;
 }</pre>
                                 {% elif ".git" in finding.message.lower() %}
-                                <p>Block access to git folders and local repository details to prevent database schemas and source code leakage.</p>
+                                <p>Block access to git folders to prevent source code leakage.</p>
                                 <pre class="code-box"># apache configuration blocking git access
 RedirectMatch 404 /\.git</pre>
                                 {% elif "backup.zip" in finding.message.lower() %}
-                                <p>Remove development/server backups from the public web root immediately to prevent database dumps or source code downloads.</p>
-                                {% elif "administrative panel" in finding.message.lower() or "administrative path" in finding.message.lower() %}
-                                <p>Restrict access to administrative paths (like `/admin` or `/wp-admin`) using IP whitelisting or secondary HTTP authentication.</p>
-                                <pre class="code-box"># restrict access to ip in nginx configuration
+                                <p>Remove development backups from the public web root immediately.</p>
+                                {% elif "administrative" in finding.message.lower() %}
+                                <p>Restrict access to administrative paths using IP whitelisting or secondary authentication.</p>
+                                <pre class="code-box"># restrict access to ip in nginx
 location /admin {
     allow 192.168.1.50;
     deny all;
 }</pre>
                                 {% elif "security.txt" in finding.message.lower() %}
-                                <p>Create a standard `security.txt` file at `/.well-known/security.txt` containing contact details (email/form) for security researchers to report findings.</p>
+                                <p>Create a standard <code>security.txt</code> file at <code>/.well-known/security.txt</code>.</p>
                                 <pre class="code-box"># typical security.txt structure
 Contact: mailto:security@{{ scan.target.host }}
 Expires: 2027-01-01T12:00:00.000Z</pre>
                                 {% elif "smb" in finding.message.lower() or "microsoft rpc" in finding.message.lower() or "netbios" in finding.message.lower() %}
-                                <p>Block Windows networking ports (135, 139, 445) from external access using firewall rules. These services should only be accessible on trusted internal networks.</p>
-                                <pre class="code-box"># block smb and rpc ports with ufw firewall
+                                <p>Block Windows networking ports (135, 139, 445) from external access using firewall rules.</p>
+                                <pre class="code-box"># block smb and rpc ports
 sudo ufw deny from any to any port 135
 sudo ufw deny from any to any port 139
 sudo ufw deny from any to any port 445</pre>
                                 {% elif "telnet" in finding.message.lower() %}
-                                <p>Disable the Telnet service immediately and replace it with SSH for encrypted remote access.</p>
+                                <p>Disable Telnet and replace it with SSH for encrypted remote access.</p>
                                 <pre class="code-box"># disable telnet and install ssh
 sudo systemctl stop telnet
 sudo systemctl disable telnet
 sudo apt install openssh-server</pre>
                                 {% elif "ftp" in finding.message.lower() %}
-                                <p>Replace unencrypted FTP with SFTP or FTPS. If FTP must remain, restrict access to trusted IP addresses only.</p>
+                                <p>Replace unencrypted FTP with SFTP or FTPS. If FTP must remain, restrict access to trusted IPs only.</p>
                                 {% elif "smtp" in finding.message.lower() %}
-                                <p>Configure the SMTP relay to require authentication and restrict access to authorized senders only to prevent open relay abuse.</p>
+                                <p>Configure the SMTP relay to require authentication and restrict access to authorized senders.</p>
                                 {% elif "remote desktop" in finding.message.lower() or "rdp" in finding.message.lower() %}
-                                <p>Restrict RDP access behind a VPN or enable Network Level Authentication (NLA). Never expose RDP directly to the internet.</p>
+                                <p>Restrict RDP access behind a VPN or enable Network Level Authentication (NLA).</p>
                                 {% elif "web.config" in finding.message.lower() %}
-                                <p>The IIS web.config file contains sensitive server configuration. Restrict access using request filtering rules.</p>
-                                <pre class="code-box">&lt;!-- add to web.config request filtering --&gt;
-&lt;security&gt;
-  &lt;requestFiltering&gt;
-    &lt;hiddenSegments&gt;
-      &lt;add segment="web.config" /&gt;
-    &lt;/hiddenSegments&gt;
-  &lt;/requestFiltering&gt;
-&lt;/security&gt;</pre>
-                                {% elif "elmah" in finding.message.lower() %}
-                                <p>Restrict access to the ELMAH error logging handler to localhost or authenticated administrators only.</p>
-                                <pre class="code-box">&lt;!-- restrict elmah to localhost in web.config --&gt;
-&lt;location path="elmah.axd"&gt;
-  &lt;system.web&gt;
-    &lt;authorization&gt;
-      &lt;deny users="*" /&gt;
-    &lt;/authorization&gt;
-  &lt;/system.web&gt;
-&lt;/location&gt;</pre>
-                                {% elif "trace.axd" in finding.message.lower() %}
-                                <p>Disable ASP.NET tracing in the production web.config by setting trace enabled to false.</p>
-                                <pre class="code-box">&lt;!-- disable tracing in web.config --&gt;
-&lt;system.web&gt;
-  &lt;trace enabled="false" /&gt;
-&lt;/system.web&gt;</pre>
+                                <p>Restrict access to the IIS web.config file using request filtering rules.</p>
                                 {% elif "phpinfo" in finding.message.lower() %}
-                                <p>Delete the phpinfo.php file from the web root immediately. It exposes full server configuration, PHP modules, and environment variables.</p>
+                                <p>Delete the phpinfo.php file from the web root immediately.</p>
                                 {% else %}
                                 <p>Review the configuration on the hosting server and secure or restrict public access to this service.</p>
                                 {% endif %}
@@ -197,12 +173,12 @@ sudo apt install openssh-server</pre>
                     {% endfor %}
                 </ul>
                 {% else %}
-                <p class="no-findings">No significant risks identified by the ruleset engine.</p>
+                <p class="no-findings">🟢 No significant risks identified by the ruleset engine.</p>
                 {% endif %}
             </div>
         </div>
-        
-        <!-- dns tab -->
+
+        <!-- ═══ DNS TAB ═══ -->
         <div class="tab-pane" id="dns">
             <div class="content-card tab-card">
                 <h2>DNS Records</h2>
@@ -211,20 +187,20 @@ sudo apt install openssh-server</pre>
                     <p>Issues during DNS lookup: {{ scan.dns.errors|join(', ') }}</p>
                 </div>
                 {% endif %}
-                
+
                 <div class="table-wrapper">
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th>Record Type</th>
-                                <th>Resolved Values</th>
+                                <th style="width:30%;">Record Type</th>
+                                <th style="width:70%;">Resolved Values</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% if scan.dns.data.reverse_dns %}
                             <tr>
                                 <td><strong>Reverse DNS (PTR)</strong></td>
-                                <td>{{ scan.dns.data.reverse_dns }}</td>
+                                <td class="record-value">{{ scan.dns.data.reverse_dns }}</td>
                             </tr>
                             {% endif %}
                             <tr>
@@ -232,7 +208,7 @@ sudo apt install openssh-server</pre>
                                 <td>
                                     {% if scan.dns.data.a_records %}
                                         {% for a in scan.dns.data.a_records %}
-                                            <div class="record-value">{{ a }}</div>
+                                        <div class="record-value">{{ a }}</div>
                                         {% endfor %}
                                     {% else %}
                                         <span class="empty-value">None found</span>
@@ -244,7 +220,7 @@ sudo apt install openssh-server</pre>
                                 <td>
                                     {% if scan.dns.data.aaaa_records %}
                                         {% for aaaa in scan.dns.data.aaaa_records %}
-                                            <div class="record-value">{{ aaaa }}</div>
+                                        <div class="record-value">{{ aaaa }}</div>
                                         {% endfor %}
                                     {% else %}
                                         <span class="empty-value">None found</span>
@@ -254,17 +230,25 @@ sudo apt install openssh-server</pre>
                             <tr>
                                 <td><strong>Mail Servers (MX)</strong></td>
                                 <td>
-                                    {% for mx in scan.dns.data.mx_records %}
-                                        <div class="record-value helper-text">{{ mx }}</div>
-                                    {% endfor %}
+                                    {% if scan.dns.data.mx_records %}
+                                        {% for mx in scan.dns.data.mx_records %}
+                                        <div class="record-value">{{ mx }}</div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="empty-value">No MX records configured for this domain.</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                             <tr>
                                 <td><strong>Text Records (TXT)</strong></td>
                                 <td>
-                                    {% for txt in scan.dns.data.txt_records %}
-                                        <div class="record-value helper-text">{{ txt }}</div>
-                                    {% endfor %}
+                                    {% if scan.dns.data.txt_records %}
+                                        {% for txt in scan.dns.data.txt_records %}
+                                        <div class="record-value" style="word-break:break-all;">{{ txt }}</div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="empty-value">No TXT records configured for this domain.</span>
+                                    {% endif %}
                                 </td>
                             </tr>
                             {% if scan.dns.data.ns_records %}
@@ -272,7 +256,7 @@ sudo apt install openssh-server</pre>
                                 <td><strong>Name Servers (NS)</strong></td>
                                 <td>
                                     {% for ns in scan.dns.data.ns_records %}
-                                        <div class="record-value">{{ ns }}</div>
+                                    <div class="record-value">{{ ns }}</div>
                                     {% endfor %}
                                 </td>
                             </tr>
@@ -282,7 +266,7 @@ sudo apt install openssh-server</pre>
                                 <td><strong>Canonical Name (CNAME)</strong></td>
                                 <td>
                                     {% for cname in scan.dns.data.cname_records %}
-                                        <div class="record-value">{{ cname }}</div>
+                                    <div class="record-value">{{ cname }}</div>
                                     {% endfor %}
                                 </td>
                             </tr>
@@ -292,15 +276,23 @@ sudo apt install openssh-server</pre>
                                 <td><strong>Server Geolocation</strong></td>
                                 <td>
                                     <div class="world-map-wrapper">
-                                        <!-- inline simplified svg map projection path -->
-                                        <svg viewBox="0 0 1008 651" width="100%" height="auto" style="display: block; max-height: 220px; opacity: 0.85;">
+                                        <!-- Simplified SVG world map projection -->
+                                        <svg viewBox="0 0 1008 651" width="100%" height="auto" style="display:block;max-height:220px;opacity:0.85;">
                                             <rect width="1008" height="651" fill="none"/>
-                                            <path d="M150,150 L220,120 L280,160 L310,280 L200,450 L120,400 Z" fill="var(--border-color)"/>
-                                            <path d="M480,120 L580,100 L680,110 L780,180 L820,320 L720,500 L620,480 Z" fill="var(--border-color)"/>
-                                            <path d="M380,380 L440,320 L500,480 L420,550 Z" fill="var(--border-color)"/>
-                                            <path d="M720,420 L780,400 L820,480 L750,500 Z" fill="var(--border-color)"/>
+                                            <!-- North America -->
+                                            <path d="M80,100 L120,80 L200,75 L280,100 L310,160 L290,220 L240,280 L200,310 L160,340 L120,310 L80,260 L60,180 Z"/>
+                                            <!-- South America -->
+                                            <path d="M200,340 L260,320 L300,360 L320,420 L310,480 L280,540 L240,580 L200,560 L180,500 L170,420 Z"/>
+                                            <!-- Europe -->
+                                            <path d="M440,80 L520,60 L580,80 L560,140 L520,180 L480,200 L440,180 L420,140 Z"/>
+                                            <!-- Africa -->
+                                            <path d="M440,200 L520,200 L560,240 L580,320 L560,420 L520,480 L480,500 L440,460 L420,380 L430,280 Z"/>
+                                            <!-- Asia -->
+                                            <path d="M580,60 L700,40 L820,60 L900,100 L920,180 L880,260 L800,300 L720,320 L640,300 L580,240 L560,160 Z"/>
+                                            <!-- Oceania -->
+                                            <path d="M760,380 L840,360 L900,400 L880,460 L820,480 L760,460 L740,420 Z"/>
                                         </svg>
-                                        <!-- project target lat long onto percentage positioning -->
+                                        <!-- Pin on exact coordinates -->
                                         {% set lon = scan.dns.data.geolocation.lon %}
                                         {% set lat = scan.dns.data.geolocation.lat %}
                                         {% set pin_x = (lon + 180) * (100 / 360) %}
@@ -321,7 +313,7 @@ sudo apt install openssh-server</pre>
             </div>
         </div>
 
-        <!-- subdomains tab -->
+        <!-- ═══ SUBDOMAINS TAB ═══ -->
         <div class="tab-pane" id="subdomains">
             <div class="content-card tab-card">
                 <h2>Subdomain Mapping Resolver</h2>
@@ -332,9 +324,9 @@ sudo apt install openssh-server</pre>
                 {% endif %}
 
                 {% if scan.subdomains.data.resolved_subdomains %}
-                <div class="subdomain-filter-group" style="margin-bottom:15px;display:flex;justify-content:space-between;align-items:center;">
-                    <p class="summary-text" style="margin-bottom:0;">Detected <span id="sub-count">{{ scan.subdomains.data.resolved_subdomains|length }}</span> active subdomains resolving in DNS.</p>
-                    <input type="text" id="subdomain-search" placeholder="Filter subdomains..." style="background:rgba(0,0,0,0.3);border:1px solid var(--border-color);border-radius:4px;padding:6px 12px;color:var(--text-main);outline:none;font-size:13px;">
+                <div class="subdomain-filter-group" style="margin-bottom:15px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                    <p class="helper-text" style="margin:0;">Detected <strong style="color:var(--accent);">{{ scan.subdomains.data.resolved_subdomains|length }}</strong> active subdomains resolving in DNS.</p>
+                    <input type="text" id="subdomain-search" placeholder="Filter subdomains...">
                 </div>
                 <div class="table-wrapper">
                     <table class="data-table" id="subdomains-table">
@@ -355,9 +347,9 @@ sudo apt install openssh-server</pre>
                     </table>
                 </div>
                 {% else %}
-                <p>No active subdomains were resolved for this target host.</p>
+                <p class="empty-value">No active subdomains were resolved for this target host.</p>
                 {% endif %}
-                <div class="ports-list-footer">
+                <div class="ports-list-footer" style="margin-top:16px;">
                     {% if scan.subdomains.data.root_domain %}
                     <p class="helper-text">Root domain scanned: <strong>{{ scan.subdomains.data.root_domain }}</strong></p>
                     {% endif %}
@@ -365,8 +357,8 @@ sudo apt install openssh-server</pre>
                 </div>
             </div>
         </div>
-        
-        <!-- web tab -->
+
+        <!-- ═══ WEB SECURITY TAB ═══ -->
         <div class="tab-pane" id="web">
             <div class="content-card tab-card">
                 <h2>Web Server Check</h2>
@@ -375,14 +367,14 @@ sudo apt install openssh-server</pre>
                     <p>Failed to analyze web server: {{ scan.web.errors|join(', ') }}</p>
                 </div>
                 {% endif %}
-                
+
                 {% if scan.web.data.url_scanned %}
                 <div class="web-meta">
                     <p><strong>Scanned URL:</strong> {{ scan.web.data.url_scanned }}</p>
                     <p><strong>HTTP Status:</strong> <span class="badge badge-status">{{ scan.web.data.status_code }}</span></p>
                     <p><strong>Server Disclosure:</strong> {{ scan.web.data.server }}</p>
                 </div>
-                
+
                 {% if scan.web.data.redirect_chain %}
                 <div class="redirects-section">
                     <h3>Redirect Path</h3>
@@ -393,7 +385,7 @@ sudo apt install openssh-server</pre>
                     </ol>
                 </div>
                 {% endif %}
-                
+
                 <div class="header-compliance">
                     <h3>Security Header Status</h3>
                     <div class="headers-check-grid">
@@ -411,24 +403,24 @@ sudo apt install openssh-server</pre>
                                 {% endfor %}
                             </ul>
                             {% else %}
-                            <p class="all-set">All secure headers present</p>
+                            <p class="all-set">All secure headers present ✓</p>
                             {% endif %}
                         </div>
                     </div>
                 </div>
-                
+
                 <div class="raw-headers">
                     <h3>All Response Headers</h3>
                     <pre class="code-box">{% for k, v in scan.web.data.headers.items() %}{{ k }}: {{ v }}
 {% endfor %}</pre>
                 </div>
                 {% else %}
-                <p>No web scan data captured. Web server might be offline or target is not configured for web services.</p>
+                <p class="empty-value">No web scan data captured. Web server might be offline.</p>
                 {% endif %}
             </div>
         </div>
 
-        <!-- web exposures tab -->
+        <!-- ═══ WEB EXPOSURES TAB ═══ -->
         <div class="tab-pane" id="exposures">
             <div class="content-card tab-card">
                 <h2>Web Exposures Scan Findings</h2>
@@ -439,17 +431,17 @@ sudo apt install openssh-server</pre>
                 {% endif %}
 
                 {% if scan.exposures.data.robots.exists or scan.exposures.data.security_txt.exists or scan.exposures.data.exposed_paths %}
-                
-                <!-- robots & security.txt configuration status -->
-                <div class="headers-check-grid">
+
+                <!-- robots & security.txt -->
+                <div class="headers-check-grid" style="margin-bottom:22px;">
                     <div class="header-status-card {% if scan.exposures.data.robots.exists %}header-compliant{% else %}header-missing{% endif %}">
                         <h4>Robots.txt Status</h4>
                         {% if scan.exposures.data.robots.exists %}
-                        <p class="all-set">File robots.txt found</p>
-                        <p class="helper-text"><a href="{{ scan.exposures.data.robots.url }}" target="_blank" class="nav-link" style="padding:0;text-decoration:underline;">View robots.txt</a></p>
+                        <p class="all-set">File robots.txt found ✓</p>
+                        <p class="helper-text"><a href="{{ scan.exposures.data.robots.url }}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;">View robots.txt</a></p>
                         {% if scan.exposures.data.robots.disallowed_paths %}
-                        <p class="helper-text" style="margin-top:10px;"><strong>Disallowed paths found:</strong></p>
-                        <ul style="margin-left:20px;font-size:12px;color:var(--text-muted);">
+                        <p class="helper-text" style="margin-top:8px;"><strong>Disallowed paths:</strong></p>
+                        <ul style="margin-left:16px;font-size:12px;color:var(--text-muted);">
                             {% for path in scan.exposures.data.robots.disallowed_paths %}
                             <li>{{ path }}</li>
                             {% endfor %}
@@ -459,22 +451,21 @@ sudo apt install openssh-server</pre>
                         <p class="text-warning">File robots.txt was not found</p>
                         {% endif %}
                     </div>
-                    
                     <div class="header-status-card {% if scan.exposures.data.security_txt.exists %}header-compliant{% else %}header-missing{% endif %}">
                         <h4>Security.txt Configuration</h4>
                         {% if scan.exposures.data.security_txt.exists %}
-                        <p class="all-set">File security.txt found</p>
-                        <p class="helper-text"><a href="{{ scan.exposures.data.security_txt.url }}" target="_blank" class="nav-link" style="padding:0;text-decoration:underline;">View contact profile</a></p>
+                        <p class="all-set">File security.txt found ✓</p>
+                        <p class="helper-text"><a href="{{ scan.exposures.data.security_txt.url }}" target="_blank" style="color:var(--accent-cyan);text-decoration:underline;">View contact profile</a></p>
                         {% else %}
                         <p class="text-error">Missing security.txt contact file</p>
-                        <p class="helper-text">File security.txt defines vulnerability reporting details for security researchers.</p>
+                        <p class="helper-text">Defines vulnerability reporting details for security researchers.</p>
                         {% endif %}
                     </div>
                 </div>
 
-                <!-- sensitive files paths check findings -->
-                <h3>Sensitive Paths Check</h3>
-                <div class="table-wrapper" style="margin-top:15px;">
+                <!-- sensitive paths -->
+                <h3 style="font-family:var(--font-heading);font-size:16px;margin-bottom:12px;">Sensitive Paths Check</h3>
+                <div class="table-wrapper">
                     <table class="data-table">
                         <thead>
                             <tr>
@@ -493,12 +484,10 @@ sudo apt install openssh-server</pre>
                                 <td>
                                     {% if item.exposed %}
                                     <span class="badge high-risk-badge">Exposed (Critical)</span>
+                                    {% elif item.status_code == 403 %}
+                                    <span class="badge medium-risk-badge">Forbidden (Protected)</span>
                                     {% else %}
-                                        {% if item.status_code == 403 %}
-                                        <span class="badge medium-risk-badge">Forbidden (Protected)</span>
-                                        {% else %}
-                                        <span class="badge low-risk-badge">Not Found</span>
-                                        {% endif %}
+                                    <span class="badge low-risk-badge">Not Found</span>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -507,25 +496,24 @@ sudo apt install openssh-server</pre>
                     </table>
                 </div>
                 {% else %}
-                <p>No exposure checks could be completed. Target is likely offline or did not respond to queries.</p>
+                <p class="empty-value">No exposure checks could be completed. Target is likely offline.</p>
                 {% endif %}
             </div>
         </div>
-        
-        <!-- ports tab -->
+
+        <!-- ═══ PORTS TAB — 32×32 HEATMAP ═══ -->
         <div class="tab-pane" id="ports">
             <div class="content-card tab-card">
                 <h2>Open Ports Heatmap Grid</h2>
-                <p class="summary-text">Scanned all privileged ports (1 to 1024) using {{ scan.ports.data.scanner_used or 'socket' }} probing. Hover over cells to see service mappings.</p>
-                
-                <!-- 32x32 interactive heatmap grid -->
+                <p class="helper-text" style="margin-bottom:14px;">Scanned all privileged ports (1 to 1024) using {{ scan.ports.data.scanner_used or 'socket_fallback' }} probing. Hover over cells to see service mappings.</p>
+
                 <div class="heatmap-grid">
                     {% for port in range(1, 1025) %}
                         {% set port_str = port | string %}
                         {% set is_open = port in scan.ports.data.open_ports %}
                         {% set cell_class = "" %}
                         {% set svc = "Closed" %}
-                        
+
                         {% if is_open %}
                             {% set svc = scan.ports.data.services[port_str] or "Unknown Service" %}
                             {% if port in [80, 443] %}
@@ -536,57 +524,55 @@ sudo apt install openssh-server</pre>
                                 {% set cell_class = "open-dangerous" %}
                             {% endif %}
                         {% endif %}
-                        
-                        <div class="heatmap-cell {{ cell_class }}">
-                            <div class="heatmap-tooltip">Port {{ port }} ({{ svc }})</div>
-                        </div>
+
+                        <div class="heatmap-cell {{ cell_class }}" data-tip="Port {{ port }} ({{ svc }})"></div>
                     {% endfor %}
                 </div>
-                
+
                 <div class="heatmap-legend">
                     <div class="legend-item">
-                        <span class="legend-color" style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color);"></span>
+                        <span class="legend-color" style="background:rgba(255,255,255,0.05);border:1px solid var(--border-color);"></span>
                         <span>Closed / Filtered</span>
                     </div>
                     <div class="legend-item">
-                        <span class="legend-color" style="background: var(--risk-low);"></span>
+                        <span class="legend-color" style="background:var(--accent-cyan);"></span>
                         <span>Standard Web (80, 443)</span>
                     </div>
                     <div class="legend-item">
-                        <span class="legend-color" style="background: var(--risk-medium);"></span>
+                        <span class="legend-color" style="background:var(--risk-medium);"></span>
                         <span>Alternate Web / Dev Services</span>
                     </div>
                     <div class="legend-item">
-                        <span class="legend-color" style="background: var(--risk-high);"></span>
+                        <span class="legend-color" style="background:var(--risk-high);"></span>
                         <span>Dangerous Port (SMB/RPC/FTP)</span>
                     </div>
                 </div>
-                
-                <div class="ports-list-footer" style="margin-top:20px;">
-                    <p class="helper-text">Detected open port count: <strong>{{ scan.ports.data.open_ports|length }}</strong></p>
+
+                <div class="ports-list-footer">
+                    <p class="helper-text">Detected open port count: <strong style="color:var(--accent);">{{ scan.ports.data.open_ports|length }}</strong></p>
                 </div>
             </div>
         </div>
-        
-        <!-- tls tab -->
+
+        <!-- ═══ TLS TAB ═══ -->
         <div class="tab-pane" id="tls">
             <div class="content-card tab-card">
                 <h2>TLS Certificate Details</h2>
                 {% if not scan.tls.data.has_tls %}
-                <p class="no-tls-text">TLS/SSL services not detected or unreachable on port 443.</p>
+                <p class="empty-value">TLS/SSL services not detected or unreachable on port 443.</p>
                 {% if scan.tls.data.error_message %}
-                <div class="error-banner">
+                <div class="error-banner" style="margin-top:14px;">
                     <p>{{ scan.tls.data.error_message }}</p>
                 </div>
                 {% endif %}
                 {% else %}
-                
+
                 {% if not scan.tls.data.verified %}
                 <div class="warning-banner">
                     <p><strong>Certificate Validation Failed:</strong> {{ scan.tls.data.error_message }}</p>
                 </div>
                 {% endif %}
-                
+
                 <div class="tls-grid">
                     <div class="tls-meta-card">
                         <h3>Subject (Common Name)</h3>
@@ -603,17 +589,17 @@ sudo apt install openssh-server</pre>
                     <div class="tls-meta-card">
                         <h3>Validity Status</h3>
                         {% if scan.tls.data.expired %}
-                        <p class="val expired-text">Expired</p>
+                        <p class="val expired-text">❌ Expired</p>
                         {% else %}
-                        <p class="val ok-text">Valid ({{ scan.tls.data.days_left }} days remaining)</p>
+                        <p class="val ok-text">🟢 Valid ({{ scan.tls.data.days_left }} days remaining)</p>
                         {% endif %}
                     </div>
                 </div>
                 {% endif %}
             </div>
         </div>
-        
-        <!-- whois tab -->
+
+        <!-- ═══ WHOIS TAB ═══ -->
         <div class="tab-pane" id="whois">
             <div class="content-card tab-card">
                 <h2>WHOIS Details</h2>
@@ -622,15 +608,15 @@ sudo apt install openssh-server</pre>
                     <p>{{ scan.whois.errors|join(', ') }}</p>
                 </div>
                 {% endif %}
-                
+
                 {% if scan.whois.data.raw %}
                 <div class="whois-meta">
                     <p><strong>Registrar:</strong> {{ scan.whois.data.registrar or 'unknown' }}</p>
                     <p><strong>Creation Date:</strong> {{ scan.whois.data.creation_date or 'unknown' }}</p>
                     <p><strong>Expiration Date:</strong> {{ scan.whois.data.expiration_date or 'unknown' }}</p>
-                    
+
                     {% if scan.whois.data.name_servers %}
-                    <p><strong>Name Servers:</strong></p>
+                    <p style="margin-top:8px;"><strong>Name Servers:</strong></p>
                     <ul class="ns-list">
                         {% for ns in scan.whois.data.name_servers %}
                         <li>{{ ns }}</li>
@@ -638,16 +624,17 @@ sudo apt install openssh-server</pre>
                     </ul>
                     {% endif %}
                 </div>
-                
+
                 <div class="raw-whois">
                     <h3>Raw WHOIS Data</h3>
                     <textarea class="raw-whois-output" readonly>{{ scan.whois.data.raw }}</textarea>
                 </div>
                 {% else %}
-                <p>WHOIS records are not available for this target.</p>
+                <p class="empty-value">WHOIS records are not available for this target.</p>
                 {% endif %}
             </div>
         </div>
+
     </div>
 </div>
 {% endblock %}

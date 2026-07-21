@@ -1,34 +1,7 @@
 // frontend logic and interactive elements for website reconx application
-// this script handles simulated interactive terminal console logs when scanning,
-// client-side tab switching on results, findings accordion toggles, live text-based
-// subdomain search filters, light/dark mode triggers, inline svg charts, and handles
-// ajax requests to manage baseline setups, save custom comments, and delete records asynchronously.
 
 document.addEventListener("DOMContentLoaded", function () {
-    // 1. handle theme manager persistence and switch triggers
-    const themeCheckbox = document.getElementById("theme-checkbox");
-    if (themeCheckbox) {
-        const savedTheme = localStorage.getItem("theme") || "dark";
-        if (savedTheme === "light") {
-            document.body.classList.add("light-mode");
-            themeCheckbox.checked = true;
-        } else {
-            document.body.classList.remove("light-mode");
-            themeCheckbox.checked = false;
-        }
-        
-        themeCheckbox.addEventListener("change", function () {
-            if (this.checked) {
-                document.body.classList.add("light-mode");
-                localStorage.setItem("theme", "light");
-            } else {
-                document.body.classList.remove("light-mode");
-                localStorage.setItem("theme", "dark");
-            }
-        });
-    }
-
-    // 2. handle target scan validation and terminal loading simulation
+    // 1. handle target scan validation and terminal loading simulation
     const authorizedCheckbox = document.getElementById("authorized");
     const submitButton = document.getElementById("submit-btn");
     const scanForm = document.getElementById("scan-form");
@@ -57,28 +30,28 @@ document.addEventListener("DOMContentLoaded", function () {
             
             // list of terminal lines to output with delay
             const logs = [
-                { text: "[ <span class='text-info'>INFO</span> ] Validating authorization consent...", delay: 200 },
-                { text: "[   <span class='text-success'>OK</span>   ] Authorization validated successfully. Ticket reference recorded.", delay: 700 },
-                { text: "[ <span class='text-info'>INFO</span> ] Resolving target DNS mappings...", delay: 1200 },
-                { text: "[   <span class='text-success'>OK</span>   ] Host resolved. Mapping records fetched.", delay: 1700 },
-                { text: "[ <span class='text-info'>INFO</span> ] Starting Nmap port scans on web services (Ports 1-1024)...", delay: 2200 },
-                { text: "[   <span class='text-success'>OK</span>   ] Open web service port analysis complete.", delay: 2700 },
-                { text: "[ <span class='text-info'>INFO</span> ] Executing active subdomain enumeration...", delay: 3200 },
-                { text: "[   <span class='text-success'>OK</span>   ] Subdomain resolution checks complete.", delay: 3700 },
-                { text: "[ <span class='text-info'>INFO</span> ] Auditing web security headers and exposures...", delay: 4200 },
-                { text: "[ <span class='text-error'>ALERT</span>] Scanning /.env database configuration exposures...", delay: 4700 },
-                { text: "[ <span class='text-info'>INFO</span> ] Compiling results dataset and grading risk score...", delay: 5200 },
-                { text: "[   <span class='text-success'>OK</span>   ] Analysis completed. Saving report. Redirecting...", delay: 5700 }
+                { text: "[ <span class='text-info'>INFO</span> ] Validating authorization consent...", delay: 100 },
+                { text: "[   <span class='text-success'>OK</span>   ] Authorization validated successfully. Ticket reference recorded.", delay: 350 },
+                { text: "[ <span class='text-info'>INFO</span> ] Resolving target DNS mappings...", delay: 600 },
+                { text: "[   <span class='text-success'>OK</span>   ] Host resolved. Mapping records fetched.", delay: 850 },
+                { text: "[ <span class='text-info'>INFO</span> ] Starting Nmap port scans on web services (Ports 1-1024)...", delay: 1100 },
+                { text: "[   <span class='text-success'>OK</span>   ] Open web service port analysis complete.", delay: 1350 },
+                { text: "[ <span class='text-info'>INFO</span> ] Executing active subdomain enumeration...", delay: 1600 },
+                { text: "[   <span class='text-success'>OK</span>   ] Subdomain resolution checks complete.", delay: 1850 },
+                { text: "[ <span class='text-info'>INFO</span> ] Auditing web security headers and exposures...", delay: 2100 },
+                { text: "[ <span class='text-error'>ALERT</span>] Scanning /.env database configuration exposures...", delay: 2350 },
+                { text: "[ <span class='text-info'>INFO</span> ] Compiling results dataset and grading risk score...", delay: 2600 },
+                { text: "[   <span class='text-success'>OK</span>   ] Analysis completed. Saving report. Redirecting...", delay: 2850 }
             ];
             
             // step progression timeline node updates mapping
             const stepMapping = [
-                { time: 200, step: 0 },
-                { time: 1200, step: 1 },
-                { time: 2200, step: 2 },
-                { time: 3200, step: 3 },
-                { time: 4200, step: 4 },
-                { time: 5200, step: 5 }
+                { time: 100, step: 0 },
+                { time: 600, step: 1 },
+                { time: 1100, step: 2 },
+                { time: 1600, step: 3 },
+                { time: 2100, step: 4 },
+                { time: 2600, step: 5 }
             ];
             
             stepMapping.forEach(mapping => {
@@ -110,11 +83,11 @@ document.addEventListener("DOMContentLoaded", function () {
             // submit form programmatically after animations complete
             setTimeout(function () {
                 scanForm.submit();
-            }, 6000);
+            }, 3000);
         });
     }
 
-    // 3. handle results risk score gauge animation
+    // 2. handle results risk score gauge animation
     const gaugeCircle = document.querySelector(".gauge-circle");
     if (gaugeCircle) {
         const score = parseInt(gaugeCircle.getAttribute("data-score") || "0", 10);
@@ -135,7 +108,7 @@ document.addEventListener("DOMContentLoaded", function () {
         gaugeCircle.style.setProperty("--gauge-color", color);
     }
 
-    // 4. handle client-side tab navigation on results view
+    // 3. handle client-side tab navigation on results view
     const tabButtons = document.querySelectorAll(".tab-btn");
     const tabPanes = document.querySelectorAll(".tab-pane");
 
@@ -156,7 +129,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // 5. handle findings accordion toggles
+    // 4. handle findings accordion toggles
     const accordionTriggers = document.querySelectorAll(".accordion-trigger");
     accordionTriggers.forEach(trigger => {
         trigger.addEventListener("click", function () {
@@ -178,7 +151,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // 6. handle live subdomain searches
+    // 5. handle live subdomain searches
     const subdomainSearch = document.getElementById("subdomain-search");
     const subdomainRows = document.querySelectorAll(".subdomain-row");
     const subCountSpan = document.getElementById("sub-count");
@@ -207,7 +180,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // 7. handle baseline setting AJAX requests
+    // 6. handle baseline setting AJAX requests
     const setBaselineBtn = document.getElementById("set-baseline-btn");
 
     if (setBaselineBtn) {
@@ -253,7 +226,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // 8. handle inline notes editing in history view
+    // 7. handle inline notes editing in history view
     const editNotesBtns = document.querySelectorAll(".btn-edit-notes");
     const saveNotesBtns = document.querySelectorAll(".btn-save-notes");
     const cancelNotesBtns = document.querySelectorAll(".btn-cancel-notes");
@@ -328,7 +301,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // 9. handle scan deletion AJAX requests in history
+    // 8. handle scan deletion AJAX requests in history
     const deleteScanBtns = document.querySelectorAll(".btn-delete-scan");
     deleteScanBtns.forEach(btn => {
         btn.addEventListener("click", function () {
@@ -365,12 +338,11 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     });
 
-    // 10. draw history tracking timeline svg chart
+    // 9. draw history tracking timeline svg chart
     const historyChartContainer = document.getElementById("history-line-chart");
     if (historyChartContainer) {
         const rows = Array.from(document.querySelectorAll(".history-row"));
         if (rows.length > 0) {
-            // take up to the last 10 scans
             const recentScans = rows.slice(0, 10).reverse();
             const width = 600;
             const height = 150;
@@ -380,7 +352,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 const ts = row.cells[1].textContent.trim();
                 const riskBadge = row.querySelector(".badge");
                 
-                // convert risk levels into points
                 let score = 2;
                 if (riskBadge.classList.contains("high-risk-badge") || riskBadge.textContent.toLowerCase().includes("high")) {
                     score = 15;
@@ -389,12 +360,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
                 
                 return {
-                    label: ts.split(" ")[0].slice(5), // mm-dd format
+                    label: ts.split(" ")[0].slice(5),
                     score: score
                 };
             });
             
-            // calculate scale coordinates
             const stepX = (width - padding * 2) / (points.length - 1 || 1);
             const stepY = (height - padding * 2) / 16;
             
@@ -412,24 +382,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     pathD += ` L ${x} ${y}`;
                 }
                 
-                // node bullet circles
                 dots += `<circle cx="${x}" cy="${y}" r="4" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/>`;
-                // text overlay labels
                 labels += `<text x="${x}" y="${y - 8}" fill="var(--text-muted)" font-size="9" font-weight="bold" text-anchor="middle">${pt.score}</text>`;
                 labels += `<text x="${x}" y="${height - 4}" fill="var(--text-muted)" font-size="8" text-anchor="middle">${pt.label}</text>`;
             });
             
             const svgContent = `
                 <svg viewBox="0 0 ${width} ${height}" width="100%" height="100%">
-                    <!-- background grid indicators -->
                     <line x1="${padding}" y1="${padding}" x2="${width - padding}" y2="${padding}" stroke="var(--border-color)" stroke-dasharray="2,2"/>
                     <line x1="${padding}" y1="${height / 2}" x2="${width - padding}" y2="${height / 2}" stroke="var(--border-color)" stroke-dasharray="2,2"/>
                     <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="var(--border-color)"/>
-                    
-                    <!-- connection paths -->
                     <path d="${pathD}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
-                    
-                    <!-- bullets and overlay -->
                     ${dots}
                     ${labels}
                 </svg>
