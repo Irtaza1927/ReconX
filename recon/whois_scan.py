@@ -57,6 +57,10 @@ def scan_whois(target_host, is_ip):
         }
         
     try:
+        # whois expects the root domain. Strip "www." if present.
+        if target_host.lower().startswith("www."):
+            target_host = target_host[4:]
+            
         # start query at IANA root whois server
         root_server = "whois.iana.org"
         raw_res = query_whois_server(root_server, target_host)
