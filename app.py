@@ -5,7 +5,7 @@
 # (AJAX deletions and notes saves) and JSON attachments downloading.
 import logging
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, jsonify, make_response
+from flask import Flask, render_template, request, redirect, url_for, jsonify, make_response, session
 
 from core.target_parser import parse_target
 from core.authorization import verify_authorization
@@ -180,6 +180,12 @@ def index():
             # 6. save scan details
             filename = save_scan(scan_results)
             
+            # 7. save scan id to user's session so they only see their own scans
+            user_scans = session.get("user_scans", [])
+            user_scans.append(filename)
+            session["user_scans"] = user_scans
+            session.modified = True
+            
             return redirect(url_for("results", scan_id=filename))
             
         except ValidationError as ve:
@@ -254,7 +260,11 @@ def compare(scan_id):
 @app.route("/history")
 def history():
     # lists past scan executions with sorting and filtering options
-    scans = list_scans()
+    all_scans = list_scans()
+    
+    # filter scans to only show the ones belonging to the current user session
+    user_scan_ids = session.get("user_scans", [])
+    scans = [s for s in all_scans if s["id"] in user_scan_ids]
     
     # process optional filters
     search_query = request.args.get("search", "").strip().lower()
