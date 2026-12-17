@@ -1,6 +1,5 @@
 # ReconX 🛡️ - Automated Web Reconnaissance Suite
 
-> **Internship Security Project** | PK-CERT  
 > ReconX is a modern, web-based automated reconnaissance and security auditing tool built for defensive security assessments, target domain analysis, and vulnerability exposure detection.
 
 ---
@@ -43,7 +42,7 @@
 1. **Clone the Repository**
    ```bash
    git clone https://github.com/Irtaza1927/ReconX-.git
-   cd ReconX
+   cd ReconX-
    ```
 
 2. **Create & Activate a Virtual Environment**
